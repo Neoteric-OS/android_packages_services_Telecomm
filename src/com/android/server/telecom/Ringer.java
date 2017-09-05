@@ -853,8 +853,6 @@ public class Ringer {
 
         return shouldVibrate;
     }
-// QTI_BEGIN: 2020-04-08: Telephony: Add vibrating for outgoing call accepted support
-// QTI_END: 2020-04-08: Telephony: Add vibrating for outgoing call accepted support
 
     private RingerAttributes getRingerAttributes(Call call, boolean isHfpDeviceAttached) {
         mAudioManager = mContext.getSystemService(AudioManager.class);
@@ -991,6 +989,13 @@ public class Ringer {
             }
         }
         return mRingerExecutor;
+    }
+
+    public void vibrate(int v1, int p1, int v2) {
+        long[] pattern = new long[] {
+            0, v1, p1, v2
+        };
+        ((Vibrator) mContext.getSystemService(Context.VIBRATOR_SERVICE)).vibrate(pattern, -1);
     }
 
     @VisibleForTesting

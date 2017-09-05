@@ -45,7 +45,10 @@ import android.os.Parcel;
 import android.os.RemoteException;
 import android.os.UserHandle;
 import android.os.UserManager;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.permission.PermissionManager;
+import android.provider.Settings;
 import android.telecom.CallAudioState;
 import android.telecom.CallEndpoint;
 import android.telecom.Connection;
@@ -116,6 +119,14 @@ public class InCallController extends CallsManagerListenerBase implements
     public static ComponentName qtiDialer = new ComponentName(
             QTI_DIALER_PACKAGE, QTI_DIALER_INCALLSERVICE);
     public static Call mCachedCall = null;
+
+    private static final VibrationEffect CALL_CONNECT_EFFECT =
+        VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK);
+    private static final VibrationEffect CALL_DISCONNECT_EFFECT =
+        VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK);
+
+    private static final String INCALL_FEEDBACK_VIBRATE = "incall_feeedback_vibrate";
+
     @VisibleForTesting
     public void setAnomalyReporterAdapter(AnomalyReporterAdapter mAnomalyReporterAdapter){
         mAnomalyReporter = mAnomalyReporterAdapter;
@@ -1351,6 +1362,8 @@ public class InCallController extends CallsManagerListenerBase implements
 
     private java.lang.Runnable mCallRemovedRunnable;
 
+    private final Vibrator mVibrator;
+
     public InCallController(Context context, TelecomSystem.SyncRoot lock, CallsManager callsManager,
             SystemStateHelper systemStateHelper, DefaultDialerCache defaultDialerCache,
             Timeouts.Adapter timeoutsAdapter, EmergencyCallHelper emergencyCallHelper,
@@ -1372,6 +1385,7 @@ public class InCallController extends CallsManagerListenerBase implements
         mAppOpsManager = context.getSystemService(AppOpsManager.class);
         mPermissionManager = context.getSystemService(PermissionManager.class);
         mSensorPrivacyManager = context.getSystemService(SensorPrivacyManager.class);
+        mVibrator = context.getSystemService(Vibrator.class);
         mLock = lock;
         mCallsManager = callsManager;
         mSystemStateHelper = systemStateHelper;
@@ -1868,6 +1882,16 @@ public class InCallController extends CallsManagerListenerBase implements
                         call.getId());
                 return;
             }
+        }
+
+        Context userContext = mContext.createContextAsUser(UserHandle.CURRENT, 0);
+        final boolean vibrate = Settings.System.getInt(
+            userContext.getContentResolver(), INCALL_FEEDBACK_VIBRATE, 0) == 1;
+        if ((oldState == CallState.ANSWERED || oldState == CallState.DIALING) &&
+                newState == CallState.ACTIVE && vibrate) {
+            vibrate(CALL_CONNECT_EFFECT);
+        } else if (oldState == CallState.ACTIVE && newState == CallState.DISCONNECTED && vibrate) {
+            vibrate(CALL_DISCONNECT_EFFECT);
         }
         updateCall(call);
     }
@@ -3824,5 +3848,11 @@ public class InCallController extends CallsManagerListenerBase implements
                     + " the audio focus is abandoned.");
         }
         return shouldSkipUpdate;
+    }
+
+    public void vibrate(VibrationEffect effect) {
+        if (mVibrator.hasVibrator()) {
+            mVibrator.vibrate(effect);
+        }
     }
 }
