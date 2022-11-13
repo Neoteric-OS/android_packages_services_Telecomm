@@ -4,6 +4,8 @@ import re
 import subprocess
 import sys
 
+import utils.transport
+import utils.session
 # Looks for a string of the form [aosp/branch-name]
 AOSP_BRANCH_REGEX = "\[aosp/[^\]]+\]"
 
